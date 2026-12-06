@@ -112,6 +112,7 @@ in
         HOME = dataDir;
         XDG_CACHE_HOME = "${dataDir}/.cache";
         VIRTUAL_ENV = venvDir;
+        SSL_CERT_FILE = config.security.pki.caBundle;
         # torch's pip wheel bundles CUDA's math libraries but not the driver's
         # userspace libs (libcuda.so, libnvidia-ml.so) - on NixOS those live
         # under /run/opengl-driver/lib instead of a standard FHS path.
