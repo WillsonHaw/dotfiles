@@ -82,7 +82,10 @@ in
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];
 
-      path = [ pkgs.uv ];
+      path = [
+        pkgs.uv
+        pkgs.git
+      ];
 
       environment = {
         HOME = dataDir;
@@ -96,11 +99,14 @@ in
       };
 
       preStart = ''
-        if [ ! -f "${venvDir}/.install-complete" ]; then
+        if [ ! -x "${venvDir}/bin/python" ]; then
           uv venv --clear --relocatable --prompt comfyui --python 3.13 --python-preference only-managed "${venvDir}"
+        fi
+
+        if [ "$(cat "${venvDir}/.install-complete" 2>/dev/null)" != "${comfyuiSrc}" ]; then
           uv pip install --python "${venvDir}/bin/python" torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu130
-          uv pip install --python "${venvDir}/bin/python" -r ${comfyuiSrc}/requirements.txt
-          touch "${venvDir}/.install-complete"
+          uv pip install --python "${venvDir}/bin/python" -r ${comfyuiSrc}/requirements.txt -r ${comfyuiSrc}/manager_requirements.txt
+          echo "${comfyuiSrc}" > "${venvDir}/.install-complete"
         fi
       '';
 
@@ -109,7 +115,7 @@ in
         User = "comfyui";
         Group = "comfyui";
         WorkingDirectory = "${comfyuiSrc}";
-        ExecStart = "${venvDir}/bin/python ${comfyuiSrc}/main.py --listen 0.0.0.0 --port ${toString cfg.port} --base-directory ${dataDir}";
+        ExecStart = "${venvDir}/bin/python ${comfyuiSrc}/main.py --listen 0.0.0.0 --port ${toString cfg.port} --base-directory ${dataDir} --enable-manager";
         Restart = "always";
         RestartSec = "5s";
         # First run downloads several GB of CUDA/PyTorch wheels, well past systemd's default 90s.
