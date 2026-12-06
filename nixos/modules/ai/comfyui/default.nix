@@ -24,6 +24,27 @@ let
 
   dataDir = "/var/lib/comfyui";
   venvDir = "${dataDir}/venv";
+  managerConfig = "${dataDir}/user/__manager/config.ini";
+
+  setManagerNetworkMode = pkgs.writeText "comfyui-manager-network-mode.py" ''
+    import configparser
+    import os
+    import sys
+
+    path = sys.argv[1]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    config = configparser.ConfigParser(strict=False)
+    config.read(path)
+
+    if not config.has_section("default"):
+        config.add_section("default")
+
+    config["default"]["network_mode"] = "personal_cloud"
+
+    with open(path, "w") as f:
+        config.write(f)
+  '';
 in
 {
   options.noodles.ai.comfyui = {
@@ -90,6 +111,7 @@ in
       environment = {
         HOME = dataDir;
         XDG_CACHE_HOME = "${dataDir}/.cache";
+        VIRTUAL_ENV = venvDir;
         # torch's pip wheel bundles CUDA's math libraries but not the driver's
         # userspace libs (libcuda.so, libnvidia-ml.so) - on NixOS those live
         # under /run/opengl-driver/lib instead of a standard FHS path.
@@ -108,6 +130,8 @@ in
           uv pip install --python "${venvDir}/bin/python" -r ${comfyuiSrc}/requirements.txt -r ${comfyuiSrc}/manager_requirements.txt
           echo "${comfyuiSrc}" > "${venvDir}/.install-complete"
         fi
+
+        "${venvDir}/bin/python" ${setManagerNetworkMode} "${managerConfig}"
       '';
 
       serviceConfig = {
