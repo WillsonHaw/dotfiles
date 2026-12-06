@@ -10,7 +10,7 @@
     "Komodo_Dev": "linux",
     "Komodo_Laptop": "linux",
     "OldNoodleFish_Dev": "linux",
-    "NoodleFish_Dev_NewOld": "linux"
+    "NoodleFish_Dev_NewOld": "linux",
   },
   "redhat.telemetry.enabled": false,
   "workbench.activityBar.location": "top",
@@ -26,8 +26,8 @@
   "security.allowedUNCHosts": ["slumpy-vm-home", "slumpy-vm-komodo"],
   "eslint.workingDirectories": [
     {
-      "mode": "auto"
-    }
+      "mode": "auto",
+    },
   ],
   "diffEditor.renderSideBySide": false,
   "diffEditor.experimental.showMoves": true,
@@ -44,24 +44,24 @@
     "editor.quickSuggestions": {
       "other": true,
       "comments": false,
-      "strings": true
+      "strings": true,
     },
-    "editor.defaultFormatter": "redhat.vscode-yaml"
+    "editor.defaultFormatter": "redhat.vscode-yaml",
   },
   "[github-actions-workflow]": {
-    "editor.defaultFormatter": "redhat.vscode-yaml"
+    "editor.defaultFormatter": "redhat.vscode-yaml",
   },
   "workbench.startupEditor": "none",
   "explorer.confirmDragAndDrop": false,
   "gitlens.ai.vscode.model": "copilot:gpt-4.1",
   "[javascript]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
+    "editor.defaultFormatter": "oxc.oxc-vscode",
   },
   "[typescript]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
+    "editor.defaultFormatter": "oxc.oxc-vscode",
   },
   "[typescriptreact]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
+    "editor.defaultFormatter": "oxc.oxc-vscode",
   },
   "json.schemaDownload.trustedDomains": {
     "https://schemastore.azurewebsites.net/": true,
@@ -69,13 +69,13 @@
     "https://www.schemastore.org/": true,
     "https://json.schemastore.org/": true,
     "https://json-schema.org/": true,
-    "https://biomejs.dev": true
+    "https://biomejs.dev": true,
   },
   "editor.fontFamily": "'Monaspace Neon', 'Symbols Nerd Font Mono', monospace",
   "editor.fontLigatures": "'calt', 'ss01', 'ss02', 'ss03', 'ss04', 'ss05', 'ss06', 'ss07', 'ss08', 'ss09', 'ss10', 'liga'",
   "terminal.integrated.fontFamily": "Monaspace Neon",
   "[json]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode"
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
   },
   "chat.viewSessions.orientation": "stacked",
   "uetools.unrealEngineInstallationSearchPath": "D:\\Apps",
@@ -85,9 +85,9 @@
   "terminal.integrated.initialHint": false,
   "clangd.detectExtensionConflicts": false,
   "[markdown]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
+    "editor.defaultFormatter": "oxc.oxc-vscode",
   },
   "js/ts.experimental.useTsgo": true,
+  "perforce.hideShelvedFiles": true,
   "workbench.iconTheme": "catppuccin-perfect-mocha",
-  "perforce.hideShelvedFiles": true
 }

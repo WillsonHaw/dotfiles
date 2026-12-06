@@ -2,6 +2,7 @@
 {
   config,
   lib,
+  utils,
   ...
 }:
 
@@ -30,6 +31,29 @@ let
       ];
     };
   };
+
+  mkStartLimitDropins =
+    ip: names:
+    let
+      unit = utils.escapeSystemdPath "/mnt/${lib.head names}";
+      dropin = {
+        overrideStrategy = "asDropin";
+        text = ''
+          [Unit]
+          StartLimitIntervalSec=0
+        '';
+      };
+    in
+    [
+      {
+        name = "${unit}.mount";
+        value = dropin;
+      }
+      {
+        name = "${unit}.automount";
+        value = dropin;
+      }
+    ];
 in
 {
   options.noodles.services.nfs-client = {
@@ -46,5 +70,9 @@ in
     boot.supportedFilesystems = [ "nfs" ];
 
     fileSystems = lib.mapAttrs' mkMount remoteHosts;
+
+    systemd.units = lib.listToAttrs (
+      lib.concatLists (lib.mapAttrsToList mkStartLimitDropins remoteHosts)
+    );
   };
 }

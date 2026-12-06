@@ -101,6 +101,8 @@
       p4-tunnel = {
         enable = true;
         server = "komodo.helixcore.io";
+        bindAddress = "0.0.0.0";
+        openFirewall = true;
       };
       nfs-client.enable = true;
       wayvnc = {
@@ -152,6 +154,7 @@
       herdr.enable = true;
       obsidian.enable = true;
       poedit.enable = true;
+      moonlight.enable = true;
       p4v.enable = true;
       capture.wf-recorder.enable = true;
     };

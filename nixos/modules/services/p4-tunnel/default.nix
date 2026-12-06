@@ -29,11 +29,22 @@ in
     localPort = lib.mkOption {
       type = lib.types.port;
       default = 1667;
-      description = "Port the tunnel listens on at 127.0.0.1.";
+      description = "Port the tunnel listens on.";
     };
+
+    bindAddress = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      example = "0.0.0.0";
+      description = "Address the tunnel listens on. Use 0.0.0.0 to accept LAN clients.";
+    };
+
+    openFirewall = lib.mkEnableOption "opening the tunnel port in the firewall";
   };
 
   config = lib.mkIf cfg.enable {
+    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.localPort ];
+
     home-manager.users.${config.noodles.user} = {
       systemd.user.services.p4-tunnel = {
         Unit = {
@@ -44,7 +55,7 @@ in
         Service = {
           ExecStart = lib.concatStringsSep " " [
             "${pkgs.socat}/bin/socat"
-            "TCP-LISTEN:${toString cfg.localPort},bind=127.0.0.1,reuseaddr,fork"
+            "TCP-LISTEN:${toString cfg.localPort},bind=${cfg.bindAddress},reuseaddr,fork"
             "OPENSSL:${cfg.server}:${toString cfg.serverPort},verify=1,snihost=${cfg.server},commonname=${cfg.server}"
           ];
           Restart = "on-failure";
