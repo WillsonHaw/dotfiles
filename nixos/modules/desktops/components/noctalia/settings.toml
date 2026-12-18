@@ -132,19 +132,19 @@ source = "wallpaper"
 fill_mode = "crop"
 
     [wallpaper.default]
-    path = "/tmp/noctalia-wallpapers/q265xq.png"
+    path = "/tmp/noctalia-wallpapers/x6p1pv.png"
 
     [wallpaper.last]
-    path = "/tmp/noctalia-wallpapers/q265xq.png"
+    path = "/tmp/noctalia-wallpapers/x6p1pv.png"
 
     [wallpaper.monitors.DP-8]
-    path = "/tmp/noctalia-wallpapers/8gdo51.png"
+    path = "/tmp/noctalia-wallpapers/qzxk9l.png"
 
     [wallpaper.monitors.DP-9]
-    path = "/tmp/noctalia-wallpapers/q265xq.png"
+    path = "/tmp/noctalia-wallpapers/q621dq.png"
 
     [wallpaper.monitors.eDP-1]
-    path = "/home/slumpy/Wallpapers/sfw/oxljkp.jpg"
+    path = "/tmp/noctalia-wallpapers/x6p1pv.png"
 
 [widget.battery]
 hide_when_plugged = true
