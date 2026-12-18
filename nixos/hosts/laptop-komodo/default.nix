@@ -115,6 +115,7 @@
             validUsers = [ config.noodles.user ];
             extraSettings = {
               "acl allow execute always" = "yes";
+              "hide dot files" = "no";
             };
           };
         };

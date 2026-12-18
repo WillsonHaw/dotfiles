@@ -987,14 +987,6 @@ def cmd_build(args):
     return subprocess.run(project.script_command(project.batch_file("Build"), *command), env=unreal_env(project)).returncode
 
 
-def is_writable(path):
-    try:
-        with open(path, "a"):
-            return True
-    except PermissionError:
-        return False
-
-
 def cmd_gen(args):
     project = require_unreal_project()
     ignore_file = os.path.join(project.root, ".ignore")
@@ -1010,11 +1002,12 @@ def cmd_gen(args):
     if checked_in:
         p4("edit", ignore_file)
 
-    if os.path.exists(ignore_file) and not is_writable(ignore_file):
-        if checked_in:
+        try:
+            os.remove(ignore_file)
+        except OSError as e:
             p4("revert", ignore_file)
 
-        raise PitError(f"{ignore_file} is still not writable after `p4 edit`, so the generator can't overwrite it. Check that p4 can edit files through this path")
+            raise PitError(f"couldn't remove {ignore_file} after `p4 edit`: {e}")
 
     try:
         generator = os.path.join(project.root, "GenerateProjectFiles.bat" if IS_WINDOWS else "GenerateProjectFiles.sh")
