@@ -43,6 +43,12 @@ let
       "W503"
     ];
   } (builtins.readFile ./pit.py);
+
+  # For `pit gen clangd`. Unwrapped so Nix's include paths don't clash with the --sysroot from
+  # Unreal's toolchain, and a wrapper so only clangd (not an unusable bare clang) lands on PATH.
+  clangd = pkgs.writeShellScriptBin "clangd" ''
+    exec ${pkgs.llvmPackages.clang-unwrapped}/bin/clangd "$@"
+  '';
 in
 {
   options = {
@@ -53,6 +59,7 @@ in
     environment.systemPackages = [
       p4v
       pit
+      clangd
       pkgs.p4
     ];
   };
