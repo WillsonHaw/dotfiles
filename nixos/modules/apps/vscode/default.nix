@@ -13,6 +13,7 @@
 
   config = lib.mkIf config.noodles.apps.vscode.enable {
     programs.nix-ld.enable = true;
+    programs.nix-ld.libraries = [ pkgs.icu ];
 
     home-manager.users.${config.noodles.user} =
       { config, ... }:
