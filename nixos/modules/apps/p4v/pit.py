@@ -981,12 +981,21 @@ def cmd_build(args):
     return subprocess.run(project.script_command(project.batch_file("Build"), *command), env=unreal_env(project)).returncode
 
 
+def is_writable(path):
+    try:
+        with open(path, "a"):
+            return True
+    except PermissionError:
+        return False
+
+
 def cmd_gen(args):
     project = require_unreal_project()
     ignore_file = os.path.join(project.root, ".ignore")
-    checked_in = os.path.exists(ignore_file) and not os.access(ignore_file, os.W_OK)
+    records = p4("fstat", "-T", "headAction,action", ignore_file) if os.path.exists(ignore_file) else []
+    checked_in = bool(records) and records[0].get("headAction") not in DELETE_ACTIONS
 
-    if checked_in and p4("opened", ignore_file):
+    if checked_in and records[0].get("action"):
         raise PitError(".ignore is opened in Perforce, and `pit gen` reverts it afterwards. Shelve or revert your edit first")
 
     env = unreal_env(project)
@@ -994,6 +1003,12 @@ def cmd_gen(args):
 
     if checked_in:
         p4("edit", ignore_file)
+
+    if os.path.exists(ignore_file) and not is_writable(ignore_file):
+        if checked_in:
+            p4("revert", ignore_file)
+
+        raise PitError(f"{ignore_file} is still not writable after `p4 edit`, so the generator can't overwrite it. Check that p4 can edit files through this path")
 
     try:
         generator = os.path.join(project.root, "GenerateProjectFiles.bat" if IS_WINDOWS else "GenerateProjectFiles.sh")
