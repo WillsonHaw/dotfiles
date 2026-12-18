@@ -28,6 +28,7 @@ PLUGIN_CLEAN_DIRS = ("Binaries", "Intermediate")
 MAX_LISTED_CHANGES = 5
 GENERATED_DIRS = ("Binaries", "Intermediate", "DerivedDataCache", "Saved")
 CPP_INDEX_EXCLUDED_DIRS = ("Engine/Content", "Engine/Extras", "**/.vscode")
+CLANGD_EXTENSION = "llvm-vs-code-extensions.vscode-clangd"
 
 # Matches ".vscode/compileCommands_" or ".vscode\\compileCommands_" (JSON-escaped backslash) so the OS folder can be inserted between them
 ESCAPED_COMMANDS_PATH = re.compile(r"(\.vscode)(\\\\|/)(compileCommands_)")
@@ -711,6 +712,8 @@ class UnrealProject:
         self.vscode_dir = os.path.join(root, ".vscode")
         self.platform_vscode_dir = os.path.join(self.vscode_dir, self.platform)
         self.manifest_file = os.path.join(self.platform_vscode_dir, "manifest.json")
+        # Outside platform_vscode_dir, which `pit gen` deletes, so clangd's background index survives a regenerate
+        self.clangd_dir = os.path.join(self.vscode_dir, "clangd", self.platform)
 
     def batch_file(self, name):
         if IS_WINDOWS:
@@ -1011,7 +1014,7 @@ def cmd_gen(args):
 
     try:
         generator = os.path.join(project.root, "GenerateProjectFiles.bat" if IS_WINDOWS else "GenerateProjectFiles.sh")
-        rc = subprocess.run(project.script_command(generator, f"-{args.generator}"), env=env).returncode
+        rc = subprocess.run(project.script_command(generator, "-vscode"), env=env).returncode
     finally:
         if checked_in:
             p4("revert", ignore_file)
@@ -1022,7 +1025,70 @@ def cmd_gen(args):
     output_file = split_vscode_files(project)
     print(f"wrote {os.path.relpath(output_file)} and {os.path.relpath(project.platform_vscode_dir)}")
 
+    if args.generator == "clangd":
+        database_dir = generate_clang_database(project, env)
+        use_clangd(output_file, database_dir)
+        print(f"wrote {os.path.relpath(os.path.join(database_dir, 'compile_commands.json'))} and switched the workspace to clangd")
+
     return 0
+
+
+def generate_clang_database(project, env):
+    database_dir = project.clangd_dir
+    os.makedirs(database_dir, exist_ok=True)
+    project_glob = project.project_dir.replace(os.sep, "/") + "/..."
+    command = project.script_command(
+        project.batch_file("Build"),
+        "-mode=GenerateClangDatabase",
+        f"-Project={project.uproject}",
+        f"{project.name}Editor",
+        project.platform,
+        "Development",
+        f"-Include={project_glob}",
+        f"-OutputDir={database_dir}",
+    )
+
+    if subprocess.run(command, env=env).returncode != 0:
+        raise PitError("clang database generation failed")
+
+    return database_dir
+
+
+def use_clangd(workspace_file, database_dir):
+    with open(os.path.join(database_dir, "compile_commands.json"), encoding="utf-8") as fh:
+        entries = json.load(fh)
+
+    if not entries:
+        raise PitError("the clang database is empty, check that the -Include filter matches the project's source files")
+
+    with open(workspace_file, encoding="utf-8") as fh:
+        workspace = json.load(fh)
+
+    settings = workspace["settings"]
+
+    for key in [k for k in settings if k.startswith("C_Cpp.default.")]:
+        del settings[key]
+
+    compiler = os.path.normpath(shlex.split(entries[0]["command"])[0])
+    clangd = os.path.join(os.path.dirname(compiler), "clangd.exe" if IS_WINDOWS else "clangd")
+    arguments = [f"--compile-commands-dir={database_dir}", "--background-index", "--header-insertion=never"]
+
+    if not IS_WINDOWS:
+        arguments.append(f"--query-driver={compiler}")
+
+    settings["C_Cpp.intelliSenseEngine"] = "disabled"
+    settings["clangd.arguments"] = arguments
+
+    if os.path.exists(clangd):
+        settings["clangd.path"] = clangd
+
+    recommendations = workspace.setdefault("extensions", {}).setdefault("recommendations", [])
+
+    if CLANGD_EXTENSION not in recommendations:
+        recommendations.append(CLANGD_EXTENSION)
+
+    with open(workspace_file, "w", encoding="utf-8") as fh:
+        json.dump(workspace, fh, indent="\t")
 
 
 def cmd_clean(args):
@@ -1074,7 +1140,7 @@ commands:
 unreal (run inside an engine source tree, platform from the current OS):
   build [target] [-c config]       build <Project>Editor, or the given target
   build --scw [-c config]          build ShaderCompileWorker only
-  gen [vscode]                     generate project files for this OS
+  gen [vscode|clangd]              generate project files for this OS (clangd: IntelliSense from clangd, not cpptools)
   clean [-n] [-y]                  delete Binaries, Intermediate, Saved, DerivedDataCache
 
 run `pit <command> -h` for details
@@ -1146,7 +1212,7 @@ def build_parser():
     build.set_defaults(func=cmd_build)
 
     gen = sub.add_parser("gen", help="generate project files for the current OS")
-    gen.add_argument("generator", nargs="?", default="vscode", choices=["vscode"])
+    gen.add_argument("generator", nargs="?", default="vscode", choices=["vscode", "clangd"])
     gen.set_defaults(func=cmd_gen)
 
     clean = sub.add_parser("clean", help="delete the project's build output and caches")
