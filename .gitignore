@@ -1,4 +1,5 @@
 *.log
+windows/zebar/tmp-*/
 
 # Secrets — never commit
 *.key

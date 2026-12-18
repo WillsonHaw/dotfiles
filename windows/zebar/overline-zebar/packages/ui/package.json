@@ -1,0 +1,51 @@
+{
+  "name": "@overline-zebar/ui",
+  "version": "0.0.0",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./fonts.css": "./src/fonts.css",
+    "./index.css": "./dist/index.css",
+    "./theme.css": "./src/theme.css"
+  },
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc && tailwindcss -i ./src/index.css -o ./dist/index.css",
+    "check-types": "tsc --noEmit",
+    "dev": "tailwindcss -i ./src/index.css -o ./dist/index.css --watch",
+    "lint": "eslint src --max-warnings 0"
+  },
+  "dependencies": {
+    "@base-ui-components/react": "1.0.0-rc.0",
+    "@overline-zebar/config": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.460.0",
+    "motion": "^12.23.9",
+    "react": "catalog:",
+    "react-colorful": "^5.6.1",
+    "react-dom": "catalog:",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@overline-zebar/tailwind": "workspace:*",
+    "@overline-zebar/typescript": "workspace:*",
+    "@tsconfig/recommended": "^1.0.8",
+    "@types/node": "^22.15.29",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "autoprefixer": "^10.4.20",
+    "postcss": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "^5.8.3"
+  }
+}

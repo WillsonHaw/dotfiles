@@ -28,10 +28,10 @@ crust: &crust "#11111b"
 general:
   # Commands to run when the WM has started (e.g. to run a script or launch
   # another application). Here we are running a batch script to start Zebar.
-  startup_commands: ["shell-exec %userprofile%/.glzr/zebar/start.bat"]
+  startup_commands: ["shell-exec zebar"]
 
   # Whether to automatically focus windows underneath the cursor.
-  focus_follows_cursor: true
+  focus_follows_cursor: false
 
   # Whether to switch back and forth between the previously focused
   # workspace when focusing the current workspace.
@@ -52,7 +52,7 @@ gaps:
 
   # Gap between windows and the screen edge.
   outer_gap:
-    top: "48px"
+    top: "8px"
     right: "8px"
     bottom: "8px"
     left: "8px"
@@ -65,12 +65,18 @@ window_effects:
     border:
       enabled: true
       color: *mauve
+    # transparency:
+    #   enabled: true
+    #   opacity: "98%"
 
   # Visual effects to apply to non-focused windows.
   other_windows:
     border:
       enabled: true
       color: *base
+    # transparency:
+    #   enabled: true
+    #   opacity: "80%"
 
 window_behavior:
   # New windows are created in this state whenever possible.
@@ -143,155 +149,163 @@ binding_modes:
   - name: "pause"
     keybindings:
       - commands: ["wm-disable-binding-mode --name pause"]
-        bindings: ["f20+shift+p"]
+        bindings: ["win+shift+p"]
 
 keybindings:
   # Shift focus in a given direction.
   - commands: ["focus --direction left"]
-    bindings: ["f20+h", "f20+left"]
+    bindings: ["win+h", "win+left"]
   - commands: ["focus --direction right"]
-    bindings: ["f20+l", "f20+right"]
+    bindings: ["win+l", "win+right"]
   - commands: ["focus --direction up"]
-    bindings: ["f20+k", "f20+up"]
+    bindings: ["win+k", "win+up"]
   - commands: ["focus --direction down"]
-    bindings: ["f20+j", "f20+down"]
+    bindings: ["win+j", "win+down"]
 
   # Move focused window in a given direction.
   - commands: ["move --direction left"]
-    bindings: ["f20+shift+h", "f20+shift+left"]
+    bindings: ["win+shift+h", "win+shift+left"]
   - commands: ["move --direction right"]
-    bindings: ["f20+shift+l", "f20+shift+right"]
+    bindings: ["win+shift+l", "win+shift+right"]
   - commands: ["move --direction up"]
-    bindings: ["f20+shift+k", "f20+shift+up"]
+    bindings: ["win+shift+k", "win+shift+up"]
   - commands: ["move --direction down"]
-    bindings: ["f20+shift+j", "f20+shift+down"]
+    bindings: ["win+shift+j", "win+shift+down"]
 
   # Resize focused window by a percentage or pixel amount.
   # - commands: ["resize --width -2%"]
-  #   bindings: ["f20+u"]
+  #   bindings: ["win+u"]
   # - commands: ["resize --width +2%"]
-  #   bindings: ["f20+p"]
+  #   bindings: ["win+p"]
   # - commands: ["resize --height +2%"]
-  #   bindings: ["f20+o"]
+  #   bindings: ["win+o"]
   # - commands: ["resize --height -2%"]
-  #   bindings: ["f20+i"]
+  #   bindings: ["win+i"]
 
   # As an alternative to the resize keybindings above, resize mode enables
   # resizing via arrow keys or HJKL. The binding mode is defined above with
   # the name 'resize'.
   - commands: ["wm-enable-binding-mode --name resize"]
-    bindings: ["f20+insert"]
+    bindings: ["win+insert"]
 
   # Disables all keybindings until alt+shift+p is pressed again.
   - commands: ["wm-enable-binding-mode --name pause"]
-    bindings: ["f20+shift+p"]
+    bindings: ["win+shift+p"]
 
   # Change tiling direction. This determines where new tiling windows will
   # be inserted.
   - commands: ["toggle-tiling-direction"]
-    bindings: ["f20+v"]
+    bindings: ["win+v"]
 
   # Change focus from tiling windows -> floating -> fullscreen.
   # - commands: ["wm-cycle-focus"]
-  #   bindings: ["f20+f"]
+  #   bindings: ["win+f"]
 
   # Change the focused window to be floating.
   - commands: ["toggle-floating --centered"]
-    bindings: ["f20+shift+f"]
+    bindings: ["win+shift+f"]
 
   # Change the focused window to be tiling.
   - commands: ["toggle-tiling"]
-    bindings: ["f20+t"]
+    bindings: ["win+t"]
 
   # Change the focused window to be fullscreen.
   # - commands: ["toggle-fullscreen"]
-  #   bindings: ["f20+f"]
+  #   bindings: ["win+f"]
 
   # Minimize focused window.
   - commands: ["toggle-minimized"]
-    bindings: ["f20+m"]
-
-  # Close focused window.
-  - commands: ["close"]
-    bindings: ["f20+f4"]
+    bindings: ["win+m"]
 
   # Kill GlazeWM process safely.
   - commands: ["wm-exit"]
-    bindings: ["f20+ctrl+alt+del"]
+    bindings: ["win+ctrl+alt+del"]
 
   # Re-evaluate configuration file.
   - commands: ["wm-reload-config"]
-    bindings: ["f20+shift+r"]
+    bindings: ["win+shift+r"]
 
   # Redraw all windows.
   - commands: ["wm-redraw"]
-    bindings: ["f20+escape"]
+    bindings: ["win+escape"]
 
   # Launch CMD terminal. Alternatively, use `shell-exec wt` or
   # `shell-exec %ProgramFiles%/Git/git-bash.exe` to start Windows
   # Terminal and Git Bash respectively.
   - commands: ["shell-exec alacritty.exe"]
-    bindings: ["f20+oem_tilde"]
-  - commands: ["shell-exec Files.exe"]
-    bindings: ["f20+e"]
+    bindings: ["win+oem_tilde"]
+  - commands: ["shell-exec explorer.exe"]
+    bindings: ["win+e"]
 
   # Focus the next/previous workspace defined in `workspaces` config.
   - commands: ["focus --next-workspace"]
-    bindings: ["f20+s"]
+    bindings: ["win+s"]
   - commands: ["focus --prev-workspace"]
-    bindings: ["f20+a"]
+    bindings: ["win+a"]
 
   # Focus the workspace that last had focus.
   - commands: ["focus --recent-workspace"]
-    bindings: ["f20+d"]
+    bindings: ["win+d"]
 
   # Change focus to a workspace defined in `workspaces` config.
   - commands: ["focus --workspace 1"]
-    bindings: ["f20+1"]
+    bindings: ["win+1"]
   - commands: ["focus --workspace 2"]
-    bindings: ["f20+2"]
+    bindings: ["win+2"]
   - commands: ["focus --workspace 3"]
-    bindings: ["f20+3"]
+    bindings: ["win+3"]
   - commands: ["focus --workspace 4"]
-    bindings: ["f20+4"]
+    bindings: ["win+4"]
   - commands: ["focus --workspace 5"]
-    bindings: ["f20+5"]
+    bindings: ["win+5"]
   - commands: ["focus --workspace 6"]
-    bindings: ["f20+6"]
+    bindings: ["win+6"]
   - commands: ["focus --workspace 7"]
-    bindings: ["f20+7"]
+    bindings: ["win+7"]
   - commands: ["focus --workspace 8"]
-    bindings: ["f20+8"]
+    bindings: ["win+8"]
   - commands: ["focus --workspace 9"]
-    bindings: ["f20+9"]
+    bindings: ["win+9"]
 
   # Move the focused window's parent workspace to a monitor in a given
   # direction.
-  - commands: ["move-workspace --direction left"]
-    bindings: ["f20+shift+a"]
-  - commands: ["move-workspace --direction right"]
-    bindings: ["f20+shift+f"]
-  - commands: ["move-workspace --direction up"]
-    bindings: ["f20+shift+d"]
-  - commands: ["move-workspace --direction down"]
-    bindings: ["f20+shift+s"]
+  # - commands: ["move-workspace --direction left"]
+  #   bindings: ["win+shift+a"]
+  # - commands: ["move-workspace --direction right"]
+  #   bindings: ["win+shift+f"]
+  # - commands: ["move-workspace --direction up"]
+  #   bindings: ["win+shift+d"]
+  # - commands: ["move-workspace --direction down"]
+  #   bindings: ["win+shift+s"]
 
   # Move focused window to a workspace defined in `workspaces` config.
   - commands: ["move --workspace 1", "focus --workspace 1"]
-    bindings: ["f20+shift+1"]
+    bindings: ["win+shift+1"]
   - commands: ["move --workspace 2", "focus --workspace 2"]
-    bindings: ["f20+shift+2"]
+    bindings: ["win+shift+2"]
   - commands: ["move --workspace 3", "focus --workspace 3"]
-    bindings: ["f20+shift+3"]
+    bindings: ["win+shift+3"]
   - commands: ["move --workspace 4", "focus --workspace 4"]
-    bindings: ["f20+shift+4"]
+    bindings: ["win+shift+4"]
   - commands: ["move --workspace 5", "focus --workspace 5"]
-    bindings: ["f20+shift+5"]
+    bindings: ["win+shift+5"]
   - commands: ["move --workspace 6", "focus --workspace 6"]
-    bindings: ["f20+shift+6"]
+    bindings: ["win+shift+6"]
   - commands: ["move --workspace 7", "focus --workspace 7"]
-    bindings: ["f20+shift+7"]
+    bindings: ["win+shift+7"]
   - commands: ["move --workspace 8", "focus --workspace 8"]
-    bindings: ["f20+shift+8"]
+    bindings: ["win+shift+8"]
   - commands: ["move --workspace 9", "focus --workspace 9"]
-    bindings: ["f20+shift+9"]
+    bindings: ["win+shift+9"]
+
+  - commands: ["size --width 1270 --height 710"]
+    bindings: ["win+w"]
+  - commands: ["size --width 300"]
+    bindings: ["win+q"]
+  # Window opacity
+  # - commands: ["set-transparency --opacity-delta -10%"]
+  #   bindings: ["win+shift+q"]
+  # - commands: ["set-transparency --opacity-delta +10%"]
+  #   bindings: ["win+shift+w"]
+  # - commands: ["set-transparency --opacity 100%"]
+  #   bindings: ["win+escape"]

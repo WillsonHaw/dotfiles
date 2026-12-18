@@ -1,0 +1,24 @@
+:root {
+  --radius: 0.5rem;
+  --border: #343b47;
+  --background: #1e2228e0;
+  --background-deeper: #090b0f;
+  --surface: #1e2228;
+  --button: #353b45;
+  --button-border: #4e5663;
+
+  /* Primary Colors */
+  --primary: #5d7287;
+  --primary-border: #718aa3;
+  --primary-text: #edeef0;
+
+  /* Text and Icon Colors */
+  --text: #edeef0;
+  --text-muted: #caced4;
+  --icon: #a9aeb8;
+
+  /* Feedback Colors */
+  --success: #a3be8c;
+  --danger: #bf616a;
+  --warning: #d08770;
+}

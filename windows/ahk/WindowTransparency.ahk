@@ -1,7 +1,7 @@
 SetConstants() {
     global
-    defaultInactiveOpacity := 140
-    defaultActiveOpacity := 210
+    defaultInactiveOpacity := 180
+    defaultActiveOpacity := 240
     fullOpacityGroupName := "AlwaysFullOpacity"
     transparentEXEs := [
         "Code.exe", ; VS Code
@@ -30,24 +30,20 @@ SetTimer WatchForMenu, 10
 SetTimer WatchForActivity, 10
 
 ; Detects menus and turns off transparency
-WatchForMenu()
-{
+WatchForMenu() {
     DetectHiddenWindows True  ; Might allow detection of menu sooner.
 
-    if WinExist("ahk_class #32768")
-    {
+    if WinExist("ahk_class #32768") {
         title := WinGetTitle()
 
-        if (title != "" && title != "NotificationIconWindow")
-        {
+        if (title != "" && title != "NotificationIconWindow") {
             WinSetTransparent "off"
         }
     }
 }
 
 ; Sets transparency for inactive and active windows
-WatchForActivity()
-{
+WatchForActivity() {
     global activeWin
     global activeEXE
     global defaultInactiveOpacity
@@ -105,8 +101,7 @@ ToggleOpacityGroup() {
 }
 
 ArrayIncludes(array, value) {
-    for item in array
-    {
+    for item in array {
         if (item == value) {
             return true
         }
@@ -116,8 +111,7 @@ ArrayIncludes(array, value) {
 }
 
 ArrayRemove(array, value) {
-    for index, item in array
-    {
+    for index, item in array {
         if (item == value) {
             array.RemoveAt(index)
             return
