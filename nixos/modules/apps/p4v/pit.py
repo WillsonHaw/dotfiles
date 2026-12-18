@@ -26,6 +26,8 @@ MANIFEST_SKIPPED_DIRS = {"Binaries", "Intermediate", "Saved", "DerivedDataCache"
 CLEAN_DIRS = ("Binaries", "Intermediate", "Saved", "DerivedDataCache")
 PLUGIN_CLEAN_DIRS = ("Binaries", "Intermediate")
 MAX_LISTED_CHANGES = 5
+GENERATED_DIRS = ("Binaries", "Intermediate", "DerivedDataCache", "Saved")
+CPP_INDEX_EXCLUDED_DIRS = ("Engine/Content", "Engine/Extras", "**/.vscode")
 
 # Matches ".vscode/compileCommands_" or ".vscode\\compileCommands_" (JSON-escaped backslash) so the OS folder can be inserted between them
 ESCAPED_COMMANDS_PATH = re.compile(r"(\.vscode)(\\\\|/)(compileCommands_)")
@@ -948,6 +950,10 @@ def split_vscode_files(project):
         settings["omnisharp.dotNetCliPaths"] = [dotnet_root]
 
     settings["dotnet.defaultSolution"] = "disable"
+    generated_globs = [f"**/{name}" for name in GENERATED_DIRS]
+    settings["C_Cpp.files.exclude"] = {glob_: True for glob_ in (*generated_globs, *CPP_INDEX_EXCLUDED_DIRS)}
+    settings["files.watcherExclude"] = {f"{glob_}/**": True for glob_ in generated_globs}
+    settings["search.exclude"] = {glob_: True for glob_ in generated_globs}
     output_file = os.path.join(project.root, f"UE5-{project.platform}.code-workspace")
 
     with open(output_file, "w", encoding="utf-8") as fh:
