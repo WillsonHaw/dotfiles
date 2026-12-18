@@ -75,21 +75,6 @@
 
   system.stateVersion = "25.11";
 
-  home-manager.users.${config.noodles.user} = {
-    programs.zsh.shellAliases = {
-      ue = "UE_ROOT=~/repos/willson_haw_komodolaptop_nanos-main ~/libs/UnrealEngine_5.8/RunEditor.sh";
-      nanos = "ue ~/repos/willson_haw_komodolaptop_nanos-main/Nanos/Nanos.uproject";
-    };
-
-    xdg.desktopEntries.nanos = {
-      name = "Nanos";
-      genericName = "Unreal Editor";
-      exec = "env UE_ROOT=/home/${config.noodles.user}/repos/willson_haw_komodolaptop_nanos-main /home/${config.noodles.user}/libs/UnrealEngine_5.8/RunEditor.sh /home/${config.noodles.user}/repos/willson_haw_komodolaptop_nanos-main/Nanos/Nanos.uproject";
-      icon = "/home/${config.noodles.user}/repos/willson_haw_komodolaptop_nanos-main/Engine/Content/Slate/Starship/Common/UELogo.png";
-      categories = [ "Development" ];
-    };
-  };
-
   noodles = {
     development = {
       node.enable = true;

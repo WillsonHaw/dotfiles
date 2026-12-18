@@ -36,6 +36,13 @@ let
     install -Dm644 "$icons/p4v.svg" $out/share/icons/hicolor/scalable/apps/p4v.svg
     install -Dm644 ${desktopItem}/share/applications/p4v.desktop $out/share/applications/p4v.desktop
   '';
+
+  pit = pkgs.writers.writePython3Bin "pit" {
+    flakeIgnore = [
+      "E501"
+      "W503"
+    ];
+  } (builtins.readFile ./pit.py);
 in
 {
   options = {
@@ -45,6 +52,7 @@ in
   config = lib.mkIf config.noodles.apps.p4v.enable {
     environment.systemPackages = [
       p4v
+      pit
       pkgs.p4
     ];
   };
