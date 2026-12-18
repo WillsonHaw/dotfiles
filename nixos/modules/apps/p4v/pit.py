@@ -1,9 +1,12 @@
 import argparse
 import difflib
+import glob
+import hashlib
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -13,6 +16,20 @@ DELETE_ACTIONS = {"delete", "move/delete"}
 ADD_ACTIONS = {"add", "move/add", "branch"}
 MESSAGE_KEYS = {"data", "level", "generic", "severity"}
 COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+IS_WINDOWS = os.name == "nt"
+
+DEFAULT_CPP_CONFIG_NAMES = ("Linux", "Win32", "Mac")
+CPP_SETTINGS = ("compilerPath", "compilerArgs", "cStandard", "cppStandard", "intelliSenseMode", "configurationProvider", "compileCommands")
+SOURCE_EXTENSIONS = (".cpp", ".cc", ".c", ".h", ".hpp", ".inl")
+BUILD_CONFIG_SUFFIXES = (".Build.cs", ".Target.cs", ".uplugin", ".uproject")
+MANIFEST_SKIPPED_DIRS = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", "Content", "ThirdParty"}
+CLEAN_DIRS = ("Binaries", "Intermediate", "Saved", "DerivedDataCache")
+PLUGIN_CLEAN_DIRS = ("Binaries", "Intermediate")
+MAX_LISTED_CHANGES = 5
+
+# Matches ".vscode/compileCommands_" or ".vscode\\compileCommands_" (JSON-escaped backslash) so the OS folder can be inserted between them
+ESCAPED_COMMANDS_PATH = re.compile(r"(\.vscode)(\\\\|/)(compileCommands_)")
+RAW_COMMANDS_PATH = re.compile(r"(\.vscode)([\\/])(compileCommands_)")
 
 
 def paint(code, text):
@@ -22,7 +39,11 @@ def paint(code, text):
     return f"\033[{code}m{text}\033[0m"
 
 
-class P4Error(Exception):
+class PitError(Exception):
+    pass
+
+
+class P4Error(PitError):
     pass
 
 
@@ -308,6 +329,14 @@ def cmd_status(args):
 
     if not shown:
         print("\nnothing opened, nothing shelved")
+
+    project = find_unreal_project()
+    changes = project_file_changes(project) if project else None
+
+    if changes:
+        print()
+        print_project_file_changes(changes)
+        print(paint("33", "run `pit gen` to regenerate them"))
 
     return 0
 
@@ -670,6 +699,351 @@ def cmd_log(args):
     return 0
 
 
+class UnrealProject:
+    def __init__(self, root, uproject):
+        self.root = root
+        self.uproject = uproject
+        self.name = os.path.splitext(os.path.basename(uproject))[0]
+        self.project_dir = os.path.dirname(uproject)
+        self.platform = "Win64" if IS_WINDOWS else "Linux"
+        self.vscode_dir = os.path.join(root, ".vscode")
+        self.platform_vscode_dir = os.path.join(self.vscode_dir, self.platform)
+        self.manifest_file = os.path.join(self.platform_vscode_dir, "manifest.json")
+
+    def batch_file(self, name):
+        if IS_WINDOWS:
+            return os.path.join(self.root, "Engine", "Build", "BatchFiles", f"{name}.bat")
+
+        return os.path.join(self.root, "Engine", "Build", "BatchFiles", "Linux", f"{name}.sh")
+
+    def script_command(self, path, *args):
+        if IS_WINDOWS:
+            return ["cmd", "/c", path, *args]
+
+        return ["bash", path, *args]
+
+
+def find_unreal_project():
+    current = os.path.abspath(os.getcwd())
+
+    while True:
+        if os.path.isdir(os.path.join(current, "Engine", "Build", "BatchFiles")):
+            uprojects = sorted(glob.glob(os.path.join(current, "*", "*.uproject")))
+            uprojects = [p for p in uprojects if os.path.basename(os.path.dirname(p)) != "Engine"]
+
+            if len(uprojects) == 1:
+                return UnrealProject(current, uprojects[0])
+
+            if len(uprojects) > 1:
+                names = ", ".join(os.path.relpath(p, current) for p in uprojects)
+                raise PitError(f"found more than one .uproject in {current}: {names}")
+
+            return None
+
+        parent = os.path.dirname(current)
+
+        if parent == current:
+            return None
+
+        current = parent
+
+
+def require_unreal_project():
+    project = find_unreal_project()
+
+    if project is None:
+        raise PitError("not inside an Unreal Engine source tree with a .uproject")
+
+    return project
+
+
+def linux_sdk_version(project):
+    sdk_file = os.path.join(project.root, "Engine", "Config", "Linux", "Linux_SDK.json")
+
+    try:
+        with open(sdk_file, encoding="utf-8") as fh:
+            return json.load(fh)["MainVersion"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def link_in_tree_toolchain(project, env):
+    version = linux_sdk_version(project)
+    toolchain = env.get("LINUX_MULTIARCH_ROOT")
+
+    if IS_WINDOWS or not version or not toolchain:
+        return
+
+    link = os.path.join(project.root, "Engine", "Extras", "ThirdPartyNotUE", "SDKs", "HostLinux", "Linux_x64", version)
+
+    if os.path.lexists(link):
+        return
+
+    os.makedirs(os.path.dirname(link), exist_ok=True)
+    os.symlink(toolchain.rstrip(os.sep), link)
+    print(f"linked {os.path.relpath(link)} -> {toolchain.rstrip(os.sep)}", file=sys.stderr)
+
+
+def unreal_env(project):
+    env = dict(os.environ)
+
+    if IS_WINDOWS or env.get("LINUX_MULTIARCH_ROOT"):
+        return env
+
+    version = linux_sdk_version(project)
+
+    if not version:
+        return env
+
+    toolchains = os.environ.get("PIT_TOOLCHAINS_DIR", os.path.expanduser("~/libs/toolchains"))
+    toolchain = os.path.join(toolchains, version)
+
+    if os.path.isdir(toolchain):
+        env["LINUX_MULTIARCH_ROOT"] = toolchain + os.sep
+    else:
+        print(paint("33", f"toolchain {version} not found in {toolchains}, set LINUX_MULTIARCH_ROOT"), file=sys.stderr)
+
+    return env
+
+
+def build_manifest(project):
+    sources = []
+    configs = {}
+
+    for dir_path, dir_names, file_names in os.walk(project.project_dir):
+        dir_names[:] = [d for d in dir_names if d not in MANIFEST_SKIPPED_DIRS and not d.startswith(".")]
+
+        for file_name in file_names:
+            path = os.path.join(dir_path, file_name)
+            relative = os.path.relpath(path, project.root).replace(os.sep, "/")
+
+            if file_name.endswith(SOURCE_EXTENSIONS):
+                sources.append(relative)
+            elif file_name.endswith(BUILD_CONFIG_SUFFIXES):
+                with open(path, "rb") as fh:
+                    configs[relative] = hashlib.sha1(fh.read()).hexdigest()
+
+    return {"sources": sorted(sources), "configs": configs}
+
+
+def project_file_changes(project):
+    if not os.path.exists(project.manifest_file):
+        return None
+
+    with open(project.manifest_file, encoding="utf-8") as fh:
+        saved = json.load(fh)
+
+    current = build_manifest(project)
+    saved_sources = set(saved["sources"])
+    current_sources = set(current["sources"])
+    changes = [f"added {p}" for p in sorted(current_sources - saved_sources)]
+    changes += [f"removed {p}" for p in sorted(saved_sources - current_sources)]
+
+    for path in sorted(set(saved["configs"]) | set(current["configs"])):
+        if saved["configs"].get(path) != current["configs"].get(path):
+            changes.append(f"changed {path}")
+
+    return changes
+
+
+def print_project_file_changes(changes):
+    print(paint("33", f"VS Code project files are out of date ({len(changes)} change(s) since `pit gen`):"))
+
+    for change in changes[:MAX_LISTED_CHANGES]:
+        print(paint("33", f"\t{change}"))
+
+    if len(changes) > MAX_LISTED_CHANGES:
+        print(paint("33", f"\t...and {len(changes) - MAX_LISTED_CHANGES} more"))
+
+
+def add_sysroot_to_compile_commands(commands_file, sysroot):
+    with open(commands_file, encoding="utf-8") as fh:
+        entries = json.load(fh)
+
+    for entry in entries:
+        arguments = entry.get("arguments", [])
+
+        if arguments and not any(a.startswith("--sysroot") for a in arguments):
+            entry["arguments"] = [arguments[0], f"--sysroot={sysroot}", *arguments[1:]]
+
+    with open(commands_file, "w", encoding="utf-8") as fh:
+        json.dump(entries, fh)
+
+
+def split_vscode_files(project):
+    workspace_file = os.path.join(project.root, "UE5.code-workspace")
+    properties_file = os.path.join(project.vscode_dir, "c_cpp_properties.json")
+
+    if not os.path.exists(workspace_file) or not os.path.exists(properties_file):
+        raise PitError("the generator did not write UE5.code-workspace and .vscode/c_cpp_properties.json")
+
+    def insert_platform(match):
+        return f"{match.group(1)}{match.group(2)}{project.platform}{match.group(2)}{match.group(3)}"
+
+    with open(properties_file, encoding="utf-8") as fh:
+        properties = json.load(fh)
+
+    default_config = next((c for c in properties["configurations"] if c.get("name") in DEFAULT_CPP_CONFIG_NAMES), None)
+
+    if default_config is None:
+        raise PitError("no default configuration found in .vscode/c_cpp_properties.json")
+
+    if "compileCommands" not in default_config:
+        raise PitError("the generator wrote no IntelliSense data, check Engine/Programs/UnrealBuildTool/Log_GPF.txt (on Linux UBT needs the toolchain under Engine/Extras/ThirdPartyNotUE/SDKs)")
+
+    commands_paths = default_config["compileCommands"]
+
+    if isinstance(commands_paths, str):
+        commands_paths = [commands_paths]
+
+    default_config["compileCommands"] = [RAW_COMMANDS_PATH.sub(insert_platform, p) for p in commands_paths]
+    kept_names = {os.path.splitext(os.path.basename(p))[0] for p in commands_paths}
+    ubt_args = default_config.get("compilerArgs", [])
+    sysroot = None
+
+    if "-isysroot" in ubt_args[:-1]:
+        index = ubt_args.index("-isysroot")
+        sysroot = ubt_args[index + 1]
+        default_config["compilerArgs"] = [*ubt_args[:index], f"--sysroot={sysroot}", *ubt_args[index + 2:]]
+
+    if os.path.exists(project.platform_vscode_dir):
+        shutil.rmtree(project.platform_vscode_dir)
+
+    os.makedirs(project.platform_vscode_dir)
+
+    for entry in glob.glob(os.path.join(project.vscode_dir, "compileCommands_*")):
+        name = os.path.basename(entry)
+
+        if os.path.splitext(name)[0] in kept_names:
+            shutil.move(entry, os.path.join(project.platform_vscode_dir, name))
+        elif os.path.isdir(entry):
+            shutil.rmtree(entry)
+        else:
+            os.remove(entry)
+
+    for commands_file in glob.glob(os.path.join(project.platform_vscode_dir, "compileCommands_*.json")):
+        with open(commands_file, encoding="utf-8") as fh:
+            text = fh.read()
+
+        with open(commands_file, "w", encoding="utf-8") as fh:
+            fh.write(ESCAPED_COMMANDS_PATH.sub(insert_platform, text))
+
+        if sysroot:
+            add_sysroot_to_compile_commands(commands_file, sysroot)
+
+    with open(workspace_file, encoding="utf-8") as fh:
+        workspace = json.load(fh)
+
+    settings = workspace.setdefault("settings", {})
+
+    for key in CPP_SETTINGS:
+        if key in default_config:
+            settings[f"C_Cpp.default.{key}"] = default_config[key]
+
+    terminal_env = settings.get(f"terminal.integrated.env.{'windows' if IS_WINDOWS else 'linux'}", {})
+    dotnet_root = terminal_env.get("DOTNET_ROOT")
+
+    if dotnet_root:
+        settings["dotnet.dotnetPath"] = dotnet_root
+        settings["omnisharp.dotNetCliPaths"] = [dotnet_root]
+
+    settings["dotnet.defaultSolution"] = "disable"
+    output_file = os.path.join(project.root, f"UE5-{project.platform}.code-workspace")
+
+    with open(output_file, "w", encoding="utf-8") as fh:
+        json.dump(workspace, fh, indent="\t")
+
+    os.remove(workspace_file)
+    os.remove(properties_file)
+
+    with open(project.manifest_file, "w", encoding="utf-8") as fh:
+        json.dump(build_manifest(project), fh, indent="\t")
+
+    return output_file
+
+
+def cmd_build(args):
+    project = require_unreal_project()
+
+    if args.shader_worker:
+        command = ["ShaderCompileWorker", project.platform, args.config]
+    else:
+        command = [args.target or f"{project.name}Editor", project.platform, args.config, f"-Project={project.uproject}"]
+        changes = project_file_changes(project)
+
+        if changes:
+            print_project_file_changes(changes)
+            print(paint("33", "run `pit gen` to regenerate them"))
+            print()
+
+    print(paint("1", f"building {command[0]} {project.platform} {args.config}"), file=sys.stderr)
+
+    return subprocess.run(project.script_command(project.batch_file("Build"), *command), env=unreal_env(project)).returncode
+
+
+def cmd_gen(args):
+    project = require_unreal_project()
+    ignore_file = os.path.join(project.root, ".ignore")
+    checked_in = os.path.exists(ignore_file) and not os.access(ignore_file, os.W_OK)
+
+    if checked_in and p4("opened", ignore_file):
+        raise PitError(".ignore is opened in Perforce, and `pit gen` reverts it afterwards. Shelve or revert your edit first")
+
+    env = unreal_env(project)
+    link_in_tree_toolchain(project, env)
+
+    if checked_in:
+        p4("edit", ignore_file)
+
+    try:
+        generator = os.path.join(project.root, "GenerateProjectFiles.bat" if IS_WINDOWS else "GenerateProjectFiles.sh")
+        rc = subprocess.run(project.script_command(generator, f"-{args.generator}"), env=env).returncode
+    finally:
+        if checked_in:
+            p4("revert", ignore_file)
+
+    if rc != 0:
+        raise PitError("project file generation failed")
+
+    output_file = split_vscode_files(project)
+    print(f"wrote {os.path.relpath(output_file)} and {os.path.relpath(project.platform_vscode_dir)}")
+
+    return 0
+
+
+def cmd_clean(args):
+    project = require_unreal_project()
+    targets = [os.path.join(project.project_dir, d) for d in CLEAN_DIRS]
+
+    for d in PLUGIN_CLEAN_DIRS:
+        targets += glob.glob(os.path.join(project.project_dir, "Plugins", "**", d), recursive=True)
+
+    targets = sorted(t for t in targets if os.path.isdir(t) and "ThirdParty" not in t.split(os.sep))
+
+    if not targets:
+        print("nothing to clean")
+
+        return 0
+
+    for target in targets:
+        print(paint("31", f"\t{rel(target)}"))
+
+    if args.dry_run:
+        return 0
+
+    if not args.yes and not confirm(f"delete {len(targets)} folder(s)?"):
+        print("aborted")
+
+        return 1
+
+    for target in targets:
+        shutil.rmtree(target)
+
+    print(f"deleted {len(targets)} folder(s)")
+
+    return 0
+
+
 COMMANDS = """\
 commands:
   st, status [-u] [path...]        show shelved / not shelved files per changelist
@@ -682,6 +1056,12 @@ commands:
   pull [-n] [path...]              sync and list files that need resolving
   commit <CL> [-m msg] [-y]        submit a changelist whose changes are all shelved
   log [-n N] [--oneline] [path...] submitted changes
+
+unreal (run inside an engine source tree, platform from the current OS):
+  build [target] [-c config]       build <Project>Editor, or the given target
+  build --scw [-c config]          build ShaderCompileWorker only
+  gen [vscode]                     generate project files for this OS
+  clean [-n] [-y]                  delete Binaries, Intermediate, Saved, DerivedDataCache
 
 run `pit <command> -h` for details
 """
@@ -745,6 +1125,21 @@ def build_parser():
     log.add_argument("paths", nargs="*")
     log.set_defaults(func=cmd_log)
 
+    build = sub.add_parser("build", help="build the project's editor target for the current OS")
+    build.add_argument("target", nargs="?", help="target to build instead of <Project>Editor")
+    build.add_argument("-c", "--config", default="Development", choices=["Debug", "DebugGame", "Development", "Shipping", "Test"])
+    build.add_argument("--scw", "--shader-worker", dest="shader_worker", action="store_true", help="build ShaderCompileWorker instead of the project")
+    build.set_defaults(func=cmd_build)
+
+    gen = sub.add_parser("gen", help="generate project files for the current OS")
+    gen.add_argument("generator", nargs="?", default="vscode", choices=["vscode"])
+    gen.set_defaults(func=cmd_gen)
+
+    clean = sub.add_parser("clean", help="delete the project's build output and caches")
+    clean.add_argument("-n", "--dry-run", action="store_true")
+    clean.add_argument("-y", "--yes", action="store_true", help="skip the confirmation prompt")
+    clean.set_defaults(func=cmd_clean)
+
     return parser
 
 
@@ -762,7 +1157,7 @@ def main():
 
     try:
         return args.func(args)
-    except P4Error as e:
+    except PitError as e:
         print(f"pit: {e}", file=sys.stderr)
 
         return 1
