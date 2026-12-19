@@ -174,6 +174,7 @@
 
     development = {
       adb.enable = true;
+      unreal.enable = true;
       volta.enable = true;
       free-claude-code.enable = true;
     };
